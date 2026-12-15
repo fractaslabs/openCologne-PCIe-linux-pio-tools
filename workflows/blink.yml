@@ -1,0 +1,63 @@
+# SPDX-FileCopyrightText: 2026 Fractas d.o.o. and Milan Jelicanin
+# SPDX-License-Identifier: BSD-3-Clause
+
+name: Blink
+
+on:
+  pull_request:
+    branches: [ci-testing]
+  push:
+    branches: [ci-testing]
+
+permissions:
+  contents: read
+
+jobs:
+  blink:
+    runs-on: ubuntu-24.04
+    container: debian:trixie-slim
+    timeout-minutes: 45
+    steps:
+      - name: Install simulator build tools
+        run: |
+          apt-get update
+          apt-get install -y --no-install-recommends build-essential ca-certificates curl \
+            debian-archive-keyring git gpgv iverilog pkg-config python3 python3-venv xz-utils
+
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+
+      - name: Run unit tests
+        run: runuser -u nobody -- python3 -B -m unittest discover -s tests/python -v
+
+      - name: Check out the PCIe simulator
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          repository: intergalaktik/qemu-PCIe-AI
+          ref: 1b1553dc3f0421f4cabdef7542ec64301c24e2d1
+          path: simulator
+          persist-credentials: false
+
+      - name: Check BAR0 in C and both LED outputs in SystemVerilog
+        run: runuser -u nobody -- sh tests/check_blink.sh simulator
+
+      - name: Test this blink.py on PCIe and M.2
+        env:
+          EMU_ACCEL: tcg
+          EMU_SMP: "1"
+        run: |
+          runuser -u nobody -- sh -eu <<'SH'
+          HOME=$(mktemp -d)
+          export HOME
+          cp blink.py "$HOME/"
+          mkdir "$HOME/sim"
+          cp -R simulator/* "$HOME/sim/"
+          cd "$HOME/sim"
+          make deps
+          status=0
+          for profile in pcie m2; do
+            make blink PROFILE="$profile" SCRIPT="$HOME/blink.py" || status=1
+          done
+          exit "$status"
+          SH

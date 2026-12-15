@@ -65,9 +65,76 @@ readback fails. This includes a `--bdf` that matches no supported device.
 Argument parsing errors, an out-of-range frequency or a negative count
 return `2`. Ctrl+C normally returns `130`.
 
+## Unit tests
+
+Run the tests from this directory with Python 3.11 or newer. They require
+no board, root privileges or QEMU.
+
+```sh
+python3 -B -m unittest discover -s tests/python -v
+```
+
+[`tests/python/test_blink.py`](tests/python/test_blink.py) checks the write
+sequence, half-period delays, failed readback on the first ON and final OFF,
+interruption and device selection. A temporary directory stands in for Linux sysfs.
+
+All seven unit tests passed on macOS (Python 3.11, 3.12 and 3.15) and Linux
+(Python 3.13 in Docker). Running Blink on a physical PCIe card requires Linux.
+
+## C and SystemVerilog checks
+
+From the project directory, run the C check with Python and a C11 compiler.
+
+```sh
+sh tests/check_blink.sh
+```
+
+The script runs two cycles of `blink.py` against a 4 KiB buffer.
+[`test_blink.c`](tests/c/test_blink.c) checks the entire buffer at each
+half-cycle and after the final OFF. Only the LED word at `0x100` may change.
+
+To run both checks, install Icarus Verilog and pass the path to the
+[simulator checkout](https://github.com/intergalaktik/qemu-PCIe-AI/commit/1b1553dc3f0421f4cabdef7542ec64301c24e2d1).
+
+```sh
+sh tests/check_blink.sh /path/to/qemu-PCIe-AI
+```
+
+[`test_blink.sv`](tests/hdl/test_blink.sv) replays the checked values through
+the simulator's `card_io.sv` and checks register readback and LED outputs
+for both profiles. This test runs without QEMU or physical hardware.
+
+## QEMU
+
+On a Linux host, follow the [simulator setup instructions](https://github.com/intergalaktik/qemu-PCIe-AI/blob/1b1553dc3f0421f4cabdef7542ec64301c24e2d1/docs/01-install-linux.md).
+Set `SIM` to your simulator checkout and run these commands from this directory.
+Run `make deps` once per fresh simulator checkout.
+
+```sh
+SIM=/path/to/qemu-PCIe-AI
+make -C "$SIM" deps
+make -C "$SIM" blink PROFILE=pcie SCRIPT="$PWD/blink.py"
+make -C "$SIM" blink PROFILE=m2 SCRIPT="$PWD/blink.py"
+```
+
+[`blink.yml`](.github/workflows/blink.yml) runs the Python, C and SystemVerilog
+checks and both QEMU profiles on pushes to `ci-testing` and pull requests
+targeting that branch. It pins the
+[simulator revision](https://github.com/intergalaktik/qemu-PCIe-AI/commit/1b1553dc3f0421f4cabdef7542ec64301c24e2d1).
+`SCRIPT` selects this project's standalone script. Without it, the simulator
+would test its own example.
+
+The guest runs five cycles at 5 Hz with verification. The trace must show
+11 writes and 11 reads, including the final OFF, and the expected LED outputs.
+
+| Profile | Expected output |
+| --- | --- |
+| `pcie` | LED0 blinks and finishes off. |
+| `m2` | LED1 blinks and finishes off. LED0 stays on to indicate link status. |
+
 ## Development
 
-OpenAI Codex (GPT-6) helped review the code and this documentation. GPT-6.3 Astra also reviewed the code.
+OpenAI Codex (GPT-6) helped review the code and generated parts of tests, the GitHub Actions workflow and this documentation. GPT-6.3 Astra also reviewed the code.
 
 ## Acknowledgements
 
