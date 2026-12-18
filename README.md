@@ -10,9 +10,11 @@ GateMate FPGA board from a Linux PC.
 
 **Project name:** [openCologne/PCIe](https://nlnet.nl/project/OpenCologne-PCIe/)
 
-**Task:** 6. EP demo / example for PIO access
+**Milestones:**
 
-**Milestone:** b. PC Linux-based Test App
+- b. PC Linux-based Test App
+
+- c. Raspberry Pi-based Test App
 
 [openCologne-PCIE](https://github.com/chili-chips/openCologne-PCIE) · [BSD-3-Clause](LICENSE) · [GenAI](https://github.com/chili-chips/openCologne-PCIE/blob/main/CONTRIBUTING.md#genai)
 
